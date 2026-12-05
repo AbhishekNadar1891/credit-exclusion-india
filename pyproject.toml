@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "credit-exclusion"
+version = "0.1.0"
+description = "Who gets left out of formal credit in India? A credit-exclusion model on NSS AIDIS household microdata, with an MLOps pipeline."
+readme = "README.md"
+requires-python = ">=3.10"
+# Core = what the scoring API needs (kept small for the Docker image).
+dependencies = [
+    "pandas>=2.1",
+    "numpy>=1.26",
+    "pyarrow>=14",
+    "pyyaml>=6",
+    "scikit-learn>=1.4",
+    "lightgbm>=4.1",
+    "joblib>=1.3",
+]
+
+[project.optional-dependencies]
+pipeline = ["statsmodels>=0.14", "pandera>=0.20", "pyreadstat>=1.2", "matplotlib>=3.8"]
+tracking = ["mlflow>=2.10", "dagshub>=0.3"]
+serve = ["fastapi>=0.110", "uvicorn[standard]>=0.27", "pydantic>=2"]
+dashboard = ["streamlit>=1.32"]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.4", "dvc>=3.40"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

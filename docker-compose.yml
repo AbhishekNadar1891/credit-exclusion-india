@@ -1,0 +1,28 @@
+# docker compose up --build
+#   API docs:   http://localhost:8000/docs
+#   Dashboard:  http://localhost:8501
+# models/ and reports/ are mounted read-only, so retraining on the host
+# (`make pipeline`) is picked up by restarting the containers — no rebuild needed.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: api
+    image: credit-exclusion-api:local
+    ports: ["8000:8000"]
+    volumes:
+      - ./models:/app/models:ro
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: dashboard
+    image: credit-exclusion-dashboard:local
+    ports: ["8501:8501"]
+    volumes:
+      - ./reports:/app/reports:ro
+    depends_on: [api]
+    restart: unless-stopped

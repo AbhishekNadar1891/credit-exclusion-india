@@ -1,0 +1,30 @@
+# Pipeline parameters (tracked by DVC; change here, then `dvc repro`)
+data:
+  config: configs/aidis_2019.yaml
+  processed_dir: data/processed
+
+split:
+  test_size: 0.2
+  seed: 42
+
+train:
+  models: [dummy, logistic, lightgbm]
+  use_sample_weight: false        # set true to train with survey weights (experiment)
+  lightgbm:
+    n_estimators: 600
+    learning_rate: 0.03
+    num_leaves: 31
+    min_child_samples: 50
+    subsample: 0.8
+    subsample_freq: 1
+    colsample_bytree: 0.8
+    reg_lambda: 1.0
+  early_stopping_rounds: 50
+  # Model that gets exported to models/ for serving (if it beats logistic on PR-AUC)
+  serve_model: lightgbm
+
+drift:
+  reference: data/processed/households_reference.parquet
+  current: data/processed/households.parquet
+  psi_warn: 0.1
+  psi_alert: 0.25

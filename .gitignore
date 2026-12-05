@@ -1,0 +1,27 @@
+# Raw & processed microdata: NEVER commit (MoSPI terms; tracked by DVC instead)
+/data/raw/*
+!/data/raw/.gitkeep
+/data/processed/*
+!/data/processed/.gitkeep
+
+# Model artifacts are versioned with DVC
+/models/*
+!/models/.gitkeep
+
+# Experiment tracking (local)
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.dagshub*

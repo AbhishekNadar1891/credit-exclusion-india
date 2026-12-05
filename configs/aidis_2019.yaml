@@ -1,0 +1,215 @@
+# AIDIS 2019 — NSS 77th Round, Schedule 18.2 (Debt & Investment), Visit 1
+# Source: microdata.gov.in catalog 156 (data dictionary) + "Instructions to Field Staff, Vol II"
+# (Schedule 18.2 code lists). Column names below are as listed in the data dictionary;
+# the loader lower-cases every column, so case differences in the raw files don't matter.
+
+round: 77
+survey_year: 2019
+raw_dir: data/raw/aidis_2019
+visit: 1
+
+# Raw files are identified by a "signature" column that only that block contains, so the
+# pipeline doesn't depend on MoSPI's (long, inconsistent) file names. Visit-2 copies of
+# the same blocks are dropped by filtering visitno == 1.
+blocks:
+  ids:            {signature: resp_code}   # Level 01 (Blocks 1-2): ids, sector, state, weights
+  members:        {signature: b3q3}        # Level 02 (Block 3): one row per member
+  hh_a:           {signature: b4q1}        # Level 03 (Block 4): size, religion, social group, land
+  hh_b:           {signature: b4q10dot5}   # Level 04 (Block 4): consumer expenditure
+  land_rural:     {signature: b5pt1q5}     # Level 05 (Block 5.1): one row per plot
+  land_urban:     {signature: b5pt2q5}     # Level 06 (Block 5.2): one row per plot
+  buildings:      {signature: b6q5}        # Level 07 (Block 6)
+  transport:      {signature: b8q4}        # Level 09 (Block 8)
+  agri_machinery: {signature: b9q4}        # Level 10 (Block 9)
+  nonfarm_equip:  {signature: b10q3}       # Level 11 (Block 10)
+  fin_assets:     {signature: b11aq1}      # Level 12 (Block 11a): one row per asset item
+  loans:          {signature: b12q5}       # Level 14 (Block 12): one row per cash loan
+
+keys:
+  household: hhid
+  cluster: fsu_slno        # first-stage unit (village / urban block) — used for grouped CV
+  visit: visitno
+  sector: sector           # 1 = rural, 2 = urban
+  state: state
+  sub_round: subround
+  multiplier: mlt
+
+# Survey weight. NSS unit-level files ship a multiplier (MLT). The usual convention is
+# weight = MLT / 100 (or / 200 when NSS != NSC). `python -m credit_exclusion.build_dataset`
+# prints the weighted household total — it should be ~27-30 crore households for India
+# (2019). If it's ~2x that, set divisor to 200.
+weight_divisor: 100
+
+# ---------- Block 12: cash loans ----------
+loans:
+  year_borrowed: b12q2
+  amount_borrowed: b12q4
+  agency: b12q5
+  scheme: b12q6
+  tenure: b12q7
+  interest_nature: b12q8      # 1 interest-free, 2 simple, 3 compound
+  interest_rate: b12q9        # annual %, 0.00
+  purpose: b12q10
+  secured: b12q11             # 1 yes, 2 no
+  repaid: b12q12
+  written_off: b12q13
+  outstanding: b12q14         # outstanding incl. interest on date of survey
+
+# Credit agency codes (Sch 18.2, Block 12, col 5). The schedule itself splits the block
+# into "A. institutional" and "B. non-institutional" agencies, and only asks the
+# scheme-of-lending question for codes 01-08 and 10-13 — that's the split used here.
+agency_codes:
+  1: scheduled commercial bank
+  2: regional rural bank
+  3: co-operative society
+  4: co-operative bank
+  5: insurance company
+  6: provident fund
+  7: employer
+  8: financial corporation/institution
+  10: NBFC incl. MFI
+  11: bank-linked SHG/JLG
+  12: non-bank-linked SHG/JLG
+  13: other institutional agency
+  14: landlord
+  15: agricultural moneylender
+  16: professional moneylender
+  17: input supplier
+  18: relatives and friends
+  19: chit fund
+  20: market commission agent/trader
+  9: other
+institutional_agencies: [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13]
+non_institutional_agencies: [9, 14, 15, 16, 17, 18, 19, 20]
+
+purpose_codes:
+  1: farm capex
+  2: farm revenue exp
+  3: non-farm capex
+  4: non-farm revenue exp
+  5: litigation
+  6: debt repayment
+  7: financial investment
+  8: education
+  10: medical
+  11: housing
+  12: other household exp
+  9: other
+
+tenure_codes: {1: short (<1y), 2: medium (1-3y), 3: long (3y+)}
+
+# ---------- Target definition ----------
+target:
+  name: informal_dependent
+  # Household is "informal-dependent" if more than this share of its outstanding cash
+  # debt is owed to non-institutional agencies. Only indebted households are modelled.
+  informal_share_threshold: 0.5
+
+# ---------- Block 3: members ----------
+members:
+  relation: b3q3       # 1 = head
+  gender: b3q4         # 1 male, 2 female, 3 transgender
+  age: b3q5
+  education: b3q6      # 01..12 ordinal (09 unused)
+  bank_account: b3q7   # 1-3 = has account (branch / bank mitra / both), 4 = none
+  post_office: b3q8    # 1 yes 2 no
+  nbfc_account: b3q9
+  shg_member: b3q10
+  noninst_deposit: b3q11
+  owns_land: b3q12
+  card: b3q14
+  card_used: b3q15
+  ewallet: b3q16
+  ewallet_used: b3q17
+
+# ---------- Block 4 ----------
+household:
+  size: b4q1
+  religion: b4q2
+  social_group: b4q3      # 1 ST, 2 SC, 3 OBC, 9 other
+  hh_type: b4q4           # coding differs by sector, see hh_type_codes
+  homestead_area: b4q5
+  land_owned: b4q6dot1
+  land_leased_in: b4q6dot2
+  land_otherwise: b4q6dot3
+  land_leased_out: b4q6dot4
+  operated_land: b4q7     # 1 yes 2 no
+  area_operated: b4q8dot1
+  pmjjby: b4q9dot1        # no. of members subscribed
+  pmsby: b4q9dot2
+  apy: b4q9dot3
+  mpce_total: b4q10dot5   # usual monthly consumer expenditure (household)
+  durables_365d: b4q10dot4
+
+hh_type_codes:
+  rural: {1: self-employed agri, 2: self-employed non-agri, 3: regular wage, 4: casual labour agri, 5: casual labour non-agri, 9: other}
+  urban: {1: self-employed, 2: regular wage, 3: casual labour, 9: other}
+
+# Protected attributes: kept OUT of the model, used only for the fairness audit.
+protected_attributes:
+  religion: {1: Hinduism, 2: Islam, 3: Christianity, 4: Sikhism, 5: Jainism, 6: Buddhism, 7: Zoroastrianism, 9: other}
+  social_group: {1: ST, 2: SC, 3: OBC, 9: other}
+
+# ---------- Asset blocks (value columns, summed per household) ----------
+assets:
+  land_rural_value: b5pt1q5
+  land_urban_value: b5pt2q5
+  building_value: b6q5
+  transport_value: b8q4
+  agri_machinery_value: b9q4
+  nonfarm_equip_value: b10q3
+
+fin_assets:
+  item: b11aq1
+  value: b11aq3      # value as on date of survey
+  items:
+    cash: [1]
+    bank_deposits: [2, 3, 4, 7]
+    post_office_small_savings: [5, 6]
+    nbfc_deposits: [8]
+    coop_shg_deposits: [9]
+    pf_pension: [10, 11]
+    life_policies_count: [12]
+    life_sum_assured: [13]
+    other_savings: [15]
+    receivables: [16, 17, 18]
+    gold: [20]
+
+# NSS state codes (Census 2011 based). Verify against the state list in the data README.
+state_names:
+  1: Jammu & Kashmir
+  2: Himachal Pradesh
+  3: Punjab
+  4: Chandigarh
+  5: Uttarakhand
+  6: Haryana
+  7: Delhi
+  8: Rajasthan
+  9: Uttar Pradesh
+  10: Bihar
+  11: Sikkim
+  12: Arunachal Pradesh
+  13: Nagaland
+  14: Manipur
+  15: Mizoram
+  16: Tripura
+  17: Meghalaya
+  18: Assam
+  19: West Bengal
+  20: Jharkhand
+  21: Odisha
+  22: Chhattisgarh
+  23: Madhya Pradesh
+  24: Gujarat
+  25: Daman & Diu
+  26: Dadra & Nagar Haveli
+  27: Maharashtra
+  28: Andhra Pradesh
+  29: Karnataka
+  30: Goa
+  31: Lakshadweep
+  32: Kerala
+  33: Tamil Nadu
+  34: Puducherry
+  35: Andaman & Nicobar
+  36: Telangana

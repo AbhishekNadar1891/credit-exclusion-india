@@ -1,0 +1,65 @@
+# `dvc repro` reruns only the stages whose inputs changed.
+# Raw data lives in data/raw/aidis_2019 (tracked with `dvc add`, pushed to a DagsHub remote).
+stages:
+  build:
+    cmd: python -m credit_exclusion.build_dataset --config ${data.config} --out-dir ${data.processed_dir}
+    deps:
+      - data/raw/aidis_2019
+      - configs/aidis_2019.yaml
+      - src/credit_exclusion/build_dataset.py
+      - src/credit_exclusion/io.py
+      - src/credit_exclusion/schemas.py
+    params:
+      - data
+    outs:
+      - data/processed/households.parquet
+      - data/processed/loans.parquet
+
+  train:
+    cmd: python -m credit_exclusion.train
+    deps:
+      - data/processed/households.parquet
+      - src/credit_exclusion/train.py
+      - src/credit_exclusion/features.py
+    params:
+      - split
+      - train
+    outs:
+      - models/model.joblib
+      - models/metadata.json
+      - reports/test_hhids.csv:
+          cache: false
+    metrics:
+      - reports/metrics.json:
+          cache: false
+
+  evaluate:
+    cmd: python -m credit_exclusion.evaluate
+    deps:
+      - models/model.joblib
+      - data/processed/households.parquet
+      - reports/test_hhids.csv
+      - src/credit_exclusion/evaluate.py
+      - src/credit_exclusion/explain.py
+    outs:
+      - reports/feature_importance.csv:
+          cache: false
+      - reports/fairness.csv:
+          cache: false
+    plots:
+      - reports/calibration.csv:
+          cache: false
+          x: mean_predicted
+          y: observed_rate
+      - reports/feature_importance.png:
+          cache: false
+
+  insights:
+    cmd: python -m credit_exclusion.insights
+    deps:
+      - data/processed/households.parquet
+      - data/processed/loans.parquet
+      - src/credit_exclusion/insights.py
+    outs:
+      - reports/insights:
+          cache: false
