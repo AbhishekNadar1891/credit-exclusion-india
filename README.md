@@ -81,7 +81,7 @@ api/main.py                  FastAPI scoring service
 dashboard/app.py             Streamlit dashboard
 docker/Dockerfile            api + dashboard targets
 .github/workflows/ci.yml     lint, test, pipeline, image build + smoke test
-tests/                       25 tests: joins, target, schema, leakage, split, SHAP, PSI, API, dashboard
+tests/                       26 tests: joins, target, schema, leakage, split, SHAP, PSI, API, dashboard
 ```
 
 ## Quickstart (synthetic data, ~1 minute)

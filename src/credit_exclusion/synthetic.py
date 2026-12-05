@@ -148,7 +148,7 @@ def generate(n_households: int = 6000, seed: int = 7, shift: float = 0.0) -> dic
     blocks["Visit1  Level - 04 (Block 4) - Household characteristics"] = l04
 
     # Asset blocks: one row per item, only for households that own it
-    def item_block(prob, value_scale, value_col, extra_cols, name, serial_col):
+    def item_block(prob, value_scale, value_col, extra_cols, name, serial_col, total_code):
         own = rng.random(n_households) < prob
         idx = np.where(own)[0]
         k = rng.integers(1, 3, len(idx))
@@ -160,7 +160,11 @@ def generate(n_households: int = 6000, seed: int = 7, shift: float = 0.0) -> dic
         df[value_col] = np.round(
             np.exp(np.log(value_scale) + 0.8 * wealth[rep] + rng.normal(0, 0.6, len(rep)))
         )
-        blocks[name] = df
+        # like the real files: one extra TOTAL row per household (serial = total code)
+        tot = df.groupby("HHID", as_index=False)[value_col].sum()
+        tot = _common(hh).merge(tot, on="HHID")
+        tot[serial_col] = total_code
+        blocks[name] = pd.concat([df, tot], ignore_index=True)
 
     item_block(
         0.55 * rural.mean() + 0.1,
@@ -169,6 +173,7 @@ def generate(n_households: int = 6000, seed: int = 7, shift: float = 0.0) -> dic
         {"b5pt1q3": lambda n: rng.integers(1, 4, n), "b5pt1q4": lambda n: np.round(rng.gamma(1, 1, n), 2)},
         "Visit1  Level - 05 (Block 5pt1) - RURAL LAND",
         "b5pt1q1",
+        99,
     )
     item_block(
         0.2,
@@ -180,6 +185,7 @@ def generate(n_households: int = 6000, seed: int = 7, shift: float = 0.0) -> dic
         },
         "Visit1  Level - 06 (Block 5_2) -URBAN LAND",
         "b5pt2q1",
+        99,
     )
     item_block(
         0.9,
@@ -188,6 +194,7 @@ def generate(n_households: int = 6000, seed: int = 7, shift: float = 0.0) -> dic
         {"b6q4": lambda n: np.round(rng.gamma(2, 30, n), 2)},
         "Visit1  Level - 07 (Block 6) - Buildings",
         "b6q3",
+        10,
     )
     item_block(
         0.6,
@@ -196,6 +203,7 @@ def generate(n_households: int = 6000, seed: int = 7, shift: float = 0.0) -> dic
         {"b8q3": lambda n: rng.integers(1, 3, n), "b8q5": lambda n: rng.integers(1, 3, n)},
         "Visit1  Level - 09 (Block 8) - Transport equipment",
         "b8q2",
+        8,
     )
     item_block(
         0.35,
@@ -204,9 +212,10 @@ def generate(n_households: int = 6000, seed: int = 7, shift: float = 0.0) -> dic
         {"b9q3": lambda n: rng.integers(1, 4, n)},
         "Visit1  Level - 10 (Block 9) - Agricultural machinery",
         "b9q2",
+        13,
     )
     item_block(
-        0.12, 50_000, "b10q3", {}, "Visit1  Level - 11 (Block 10) - Non-farm business equipment", "b10q2"
+        0.12, 50_000, "b10q3", {}, "Visit1  Level - 11 (Block 10) - Non-farm business equipment", "b10q2", 20
     )
 
     # Block 11a financial assets: items 1..21
@@ -325,7 +334,11 @@ def generate(n_households: int = 6000, seed: int = 7, shift: float = 0.0) -> dic
                     "b12q15": out,
                 }
             )
-    ln = _common(hh).merge(pd.DataFrame(loans), on="HHID")
+    ln = pd.DataFrame(loans)
+    # like the real files: a serial-99 TOTAL row per indebted household
+    tot = ln.groupby("HHID", as_index=False)[["b12q4", "b12q12", "b12q13", "b12q14", "b12q15"]].sum()
+    tot["b12q1"] = 99
+    ln = _common(hh).merge(pd.concat([ln, tot], ignore_index=True), on="HHID")
     blocks["Visit1_Level_14_Block_12"] = ln
     blocks["Visit2  Level - 14 (Block 12)"] = ln.sample(frac=0.5, random_state=seed).assign(visitNo=2)
     return blocks

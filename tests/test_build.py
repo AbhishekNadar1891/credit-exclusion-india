@@ -75,3 +75,18 @@ def test_schema_rejects_duplicate_households(built, cfg):
     df, _, _ = built
     with pytest.raises(pandera.errors.SchemaErrors):
         validate_households(pd.concat([df, df.head(1)]), cfg.target["name"])
+
+
+def test_total_rows_not_double_counted(built):
+    """Raw item blocks contain the schedule's own total rows; values must equal them."""
+    df, loans, blocks = built
+    b = blocks["buildings"]
+    tot = pd.to_numeric(b.loc[b["b6q3"] == 10].set_index("hhid")["b6q5"])
+    got = df.set_index("hhid").loc[tot.index, "building_value"]
+    np.testing.assert_allclose(got.to_numpy(), tot.to_numpy())
+    assert (loans["serial"] != 99).all()
+    raw = blocks["loans"]
+    raw_tot = raw[raw["b12q1"] == 99].set_index("hhid")["b12q14"]
+    raw_tot = raw_tot[raw_tot > 0]
+    hh_out = df.set_index("hhid").loc[raw_tot.index, "total_outstanding"]
+    np.testing.assert_allclose(hh_out.to_numpy(), raw_tot.to_numpy())

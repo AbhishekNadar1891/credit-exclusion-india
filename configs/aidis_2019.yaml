@@ -42,6 +42,7 @@ weight_divisor: 100
 
 # ---------- Block 12: cash loans ----------
 loans:
+  serial: b12q1               # 1-50 institutional, 51-98 non-institutional, 99 = TOTAL row
   year_borrowed: b12q2
   amount_borrowed: b12q4
   agency: b12q5
@@ -79,6 +80,7 @@ agency_codes:
   19: chit fund
   20: market commission agent/trader
   9: other
+loan_total_serial: 99
 institutional_agencies: [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13]
 non_institutional_agencies: [9, 14, 15, 16, 17, 18, 19, 20]
 
@@ -151,13 +153,16 @@ protected_attributes:
   social_group: {1: ST, 2: SC, 3: OBC, 9: other}
 
 # ---------- Asset blocks (value columns, summed per household) ----------
+# IMPORTANT: every item block in the raw files ALSO contains its total / sub-total rows
+# (e.g. buildings item 10 = "total (items 1 to 9)", land plot 99 = "total land owned").
+# Summing all rows double-counts. We take the schedule's own total row per household.
 assets:
-  land_rural_value: b5pt1q5
-  land_urban_value: b5pt2q5
-  building_value: b6q5
-  transport_value: b8q4
-  agri_machinery_value: b9q4
-  nonfarm_equip_value: b10q3
+  land_rural_value:     {block: land_rural,     serial: b5pt1q1, value: b5pt1q5, total: 99}
+  land_urban_value:     {block: land_urban,     serial: b5pt2q1, value: b5pt2q5, total: 99}
+  building_value:       {block: buildings,      serial: b6q3,    value: b6q5,    total: 10}
+  transport_value:      {block: transport,      serial: b8q2,    value: b8q4,    total: 8}
+  agri_machinery_value: {block: agri_machinery, serial: b9q2,    value: b9q4,    total: 13}
+  nonfarm_equip_value:  {block: nonfarm_equip,  serial: b10q2,   value: b10q3,   total: 20}
 
 fin_assets:
   item: b11aq1

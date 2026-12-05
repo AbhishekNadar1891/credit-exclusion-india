@@ -51,12 +51,6 @@ def _num(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     return df
 
 
-def _sum_by_household(df: pd.DataFrame, hh: str, value_col: str, name: str) -> pd.Series:
-    d = _num(df[[hh, value_col]].copy(), [value_col])
-    d[value_col] = d[value_col].clip(lower=0)
-    return d.groupby(hh)[value_col].sum(min_count=1).rename(name)
-
-
 # --------------------------------------------------------------------------- blocks
 
 
@@ -197,17 +191,27 @@ def build_members(cfg: SurveyConfig, members: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def _asset_total(df: pd.DataFrame, hh: str, spec: dict, name: str) -> pd.Series:
+    """Household value of one asset block, read from the schedule's own total row.
+
+    Households without a total row (shouldn't happen, but survey data...) fall back to the
+    sum of their item rows, excluding any sub-total rows (serial >= the total code is
+    ignored, and land sub-totals 96-98 are skipped)."""
+    d = _num(df[[hh, spec["serial"], spec["value"]]].copy(), [spec["serial"], spec["value"]])
+    d[spec["value"]] = d[spec["value"]].clip(lower=0)
+    is_total = d[spec["serial"]] == spec["total"]
+    totals = d[is_total].groupby(hh)[spec["value"]].sum(min_count=1)
+    item_cap = 96 if spec["total"] == 99 else spec["total"]
+    items = d[(d[spec["serial"]] < item_cap) & ~d[hh].isin(totals.index)]
+    fallback = items.groupby(hh)[spec["value"]].sum(min_count=1)
+    if len(fallback):
+        log.info("%s: %d households without a total row, summed their items", name, len(fallback))
+    return pd.concat([totals, fallback]).rename(name)
+
+
 def build_assets(cfg: SurveyConfig, blocks: dict[str, pd.DataFrame]) -> pd.DataFrame:
     hh = cfg.keys["household"]
-    a = cfg.assets
-    parts = [
-        _sum_by_household(blocks["land_rural"], hh, a["land_rural_value"], "land_rural_value"),
-        _sum_by_household(blocks["land_urban"], hh, a["land_urban_value"], "land_urban_value"),
-        _sum_by_household(blocks["buildings"], hh, a["building_value"], "building_value"),
-        _sum_by_household(blocks["transport"], hh, a["transport_value"], "transport_value"),
-        _sum_by_household(blocks["agri_machinery"], hh, a["agri_machinery_value"], "agri_machinery_value"),
-        _sum_by_household(blocks["nonfarm_equip"], hh, a["nonfarm_equip_value"], "nonfarm_equip_value"),
-    ]
+    parts = [_asset_total(blocks[spec["block"]], hh, spec, name) for name, spec in cfg.assets.items()]
     f = cfg.fin_assets
     fin = _num(blocks["fin_assets"][[hh, f["item"], f["value"]]].copy(), [f["item"], f["value"]])
     fin[f["value"]] = fin[f["value"]].clip(lower=0)
@@ -227,6 +231,9 @@ def build_loans(cfg: SurveyConfig, loans: pd.DataFrame) -> pd.DataFrame:
     d = d[[col for col in keep if col in d.columns]]
 
     n0 = len(d)
+    d = d[d["serial"] != cfg.loan_total_serial]  # drop the per-household TOTAL row
+    log.info("loans: dropped %d total rows", n0 - len(d))
+    n0 = len(d)
     d = d[d["outstanding"] > 0]
     log.info("loans: %d rows, %d with outstanding > 0", n0, len(d))
 
@@ -237,6 +244,10 @@ def build_loans(cfg: SurveyConfig, loans: pd.DataFrame) -> pd.DataFrame:
     d = d[~bad].copy()
 
     d["agency"] = d["agency"].astype(int)
+    # consistency: serials 51-98 are the non-institutional section of Block 12
+    section_informal = d["serial"].between(51, 98)
+    mismatch = (section_informal.astype(int) != d["agency"].isin(cfg.informal_codes).astype(int)).sum()
+    log.info("loans: %d rows whose serial section disagrees with agency code", mismatch)
     d["agency_name"] = d["agency"].map({int(k): v for k, v in cfg.agency_codes.items()})
     d["is_informal"] = d["agency"].isin(cfg.informal_codes).astype(int)
     d["lender_group"] = d["agency"].map(LENDER_GROUP).fillna("other informal")
