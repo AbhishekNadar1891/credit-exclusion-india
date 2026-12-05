@@ -4,6 +4,10 @@
 /data/processed/*
 !/data/processed/.gitkeep
 
+# Test-set household ids are survey identifiers: keep them local
+/reports/test_hhids.csv
+/reports/archive/
+
 # Model artifacts are versioned with DVC
 /models/*
 !/models/.gitkeep

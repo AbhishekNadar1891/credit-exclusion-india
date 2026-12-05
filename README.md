@@ -5,9 +5,9 @@ microdata (NSS 77th round, ~116K households), built as a production-style ML sys
 versioned data pipeline, validated joins, tracked experiments, explainable scoring API,
 drift monitoring with automated retraining, CI/CD and a public dashboard.
 
-> **Status:** the pipeline, tests and MLOps loop run end-to-end on *synthetic* files that
-> copy the exact AIDIS 2019 layout (column names, codes, one file per block). Results on
-> the real survey go here once the microdata is processed — see [Getting the data](#getting-the-data).
+> **Validated against MoSPI's published figures:** the pipeline's survey-weighted incidence
+> of indebtedness (cash debt outstanding on 30.06.2018) is **35.0% rural / 22.4% urban** —
+> identical to the official AIDIS 2019 report.
 
 ## The questions
 
@@ -121,11 +121,64 @@ and push to a *private* DagsHub repo.
 
 ## Next steps
 
-- [ ] Run on the real 2019 microdata; fill in results below.
+- [ ] Split the target: costly informal (moneylenders, landlords, traders) vs family loans.
 - [ ] `configs/aidis_2013.yaml` for the NSS 70th round (different block layout and codes)
       so the drift story uses real 2013 → 2019 data instead of synthetic rounds.
 - [ ] Insurance-uptake variant (Block 11c / PMJJBY, PMSBY) as a second target.
 
-## Results (real data)
+## Results (AIDIS 2019, real data)
 
-*To be filled in after running on AIDIS 2019.*
+**116,456 households** (weighted to 26.0 crore); **53,794 indebted** households modelled;
+**72,040 cash loans** outstanding on 30.06.2018. All shares are survey-weighted.
+
+### Who depends on informal credit?
+
+- **30.7%** of Indian households had cash debt outstanding; of these, **35.3%** owed most of
+  it to non-institutional lenders — an estimated **2.8 crore households**
+  (2.3 crore rural, 0.5 crore urban).
+- Rural households are more informal-dependent (38.0%) than urban ones (27.1%).
+- By household type, **rural casual labourers** are the most informal-dependent
+  (47.5% agricultural, 45.9% non-agricultural); urban regular-wage earners the least (23.0%).
+- By state (among states with ≥ 50 indebted households sampled): **Manipur (79%)**, Nagaland (55%),
+  Arunachal Pradesh (53%), **Andhra Pradesh (51%)**, **Bihar (50%)** are the highest.
+
+### What does it cost? (the "informality premium")
+
+Annual interest rate, interest-bearing loans, weighted:
+
+| Lender | Mean rate | Premium over banks for comparable loans* |
+|---|---|---|
+| Banks (SCB, RRB, co-op bank) | 9.8% | — |
+| Other formal (co-op societies, employers, etc.) | 11.6% | +0.9 pp |
+| SHG / MFI / NBFC | 14.3% | +2.4 pp |
+| Other informal (landlords, traders, input suppliers, chit funds) | 24.5% | +12.3 pp |
+| **Moneylenders** | **30.4%** | **+18.3 pp** (95% CI 17.7–19.0) |
+| Relatives / friends | 0% (all recorded interest-free) | — |
+
+\*WLS on 58,944 loans, controlling for purpose, tenure, security, loan size, consumption
+quintile, sector and state; SEs clustered by village/block. Descriptive, not causal: who ends
+up with a moneylender is not random.
+
+So "informal" is two very different things: free money from family, and very expensive money
+from moneylenders. The model's target lumps them together — splitting it is the obvious next step.
+
+### Model (held-out villages/blocks, 10,650 households)
+
+| Model | ROC-AUC | PR-AUC | Brier | ROC-AUC (weighted) |
+|---|---|---|---|---|
+| Base rate (dummy) | 0.500 | 0.376 | 0.235 | 0.500 |
+| Logistic regression | 0.732 | 0.618 | 0.198 | 0.716 |
+| **LightGBM (served)** | **0.755** | **0.649** | **0.191** | **0.735** |
+
+- **Well calibrated:** predicted vs observed rate by decile stays within ~2.5 pp
+  (e.g. 0.77 vs 0.77 in the top decile) — see `reports/calibration.csv`.
+- **Top drivers** (mean |SHAP|): state, value of vehicles owned, self-help-group membership,
+  physical assets, formal savings, consumption per head, education of the head. All asset,
+  savings, education and financial-access features *lower* the predicted risk.
+- **Caveat:** vehicle and asset values partly reflect *formal* loans that paid for them
+  (vehicle and housing loans), so they are predictive but not purely causal.
+- **Fairness audit:** religion and social group are not inputs. Predicted and observed rates
+  match within each group (e.g. SC 0.46 vs 0.44, OBC 0.40 vs 0.42); differences in flag rates
+  follow differences in base rates. AUC ranges 0.73–0.78 across social groups.
+
+![drivers](reports/feature_importance.png)

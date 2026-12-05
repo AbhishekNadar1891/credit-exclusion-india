@@ -86,7 +86,7 @@ def test_total_rows_not_double_counted(built):
     np.testing.assert_allclose(got.to_numpy(), tot.to_numpy())
     assert (loans["serial"] != 99).all()
     raw = blocks["loans"]
-    raw_tot = raw[raw["b12q1"] == 99].set_index("hhid")["b12q14"]
+    raw_tot = raw[raw["b12q1"] == 99].set_index("hhid")["b12q15"]
     raw_tot = raw_tot[raw_tot > 0]
     hh_out = df.set_index("hhid").loc[raw_tot.index, "total_outstanding"]
     np.testing.assert_allclose(hh_out.to_numpy(), raw_tot.to_numpy())

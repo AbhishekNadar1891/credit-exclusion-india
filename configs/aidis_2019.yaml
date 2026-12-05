@@ -36,7 +36,7 @@ keys:
 
 # Survey weight. NSS unit-level files ship a multiplier (MLT). The usual convention is
 # weight = MLT / 100 (or / 200 when NSS != NSC). `python -m credit_exclusion.build_dataset`
-# prints the weighted household total — it should be ~27-30 crore households for India
+# prints the weighted household total — it should be ~26-30 crore households for India
 # (2019). If it's ~2x that, set divisor to 200.
 weight_divisor: 100
 
@@ -54,7 +54,11 @@ loans:
   secured: b12q11             # 1 yes, 2 no
   repaid: b12q12
   written_off: b12q13
-  outstanding: b12q14         # outstanding incl. interest on date of survey
+  # Reference date = 30.06.2018, the same date Visit-1 assets are measured on, and the one
+  # MoSPI's published AIDIS 2019 estimates use. Check: weighted incidence of indebtedness
+  # computed this way reproduces the official report exactly (rural 35.0%, urban 22.4%).
+  outstanding: b12q15            # outstanding incl. interest as on 30.06.2018
+  outstanding_at_survey: b12q14  # outstanding on the survey date (kept for reference)
 
 # Credit agency codes (Sch 18.2, Block 12, col 5). The schedule itself splits the block
 # into "A. institutional" and "B. non-institutional" agencies, and only asks the

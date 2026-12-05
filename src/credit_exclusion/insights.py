@@ -54,13 +54,13 @@ def interest_by_lender(loans: pd.DataFrame) -> pd.DataFrame:
     d = loans[loans["rate_valid"] == 1]
     rows = []
     for grp, g in d.groupby("lender_group"):
-        bearing = g[g["interest_nature"] != 1]
+        bearing = g[g["interest_rate"] > 0]
         rows.append(
             {
                 "lender_group": grp,
                 "loans_sampled": len(g),
                 "share_interest_free": weighted_rate(
-                    g.assign(f=(g["interest_nature"] == 1).astype(float)), "f"
+                    g.assign(f=(g["interest_rate"] == 0).astype(float)), "f"
                 ),
                 "mean_rate_interest_bearing": weighted_rate(bearing, "interest_rate"),
                 "median_rate_interest_bearing": float(bearing["interest_rate"].median())
@@ -73,7 +73,11 @@ def interest_by_lender(loans: pd.DataFrame) -> pd.DataFrame:
 
 def informality_premium(loans: pd.DataFrame) -> pd.DataFrame:
     """Rate premium (percentage points) of each lender group vs banks, interest-bearing loans."""
-    d = loans[(loans["rate_valid"] == 1) & (loans["interest_nature"] != 1)].copy()
+    # "Nature of interest" is only asked for institutional loans in Schedule 18.2, so
+    # interest-bearing is defined by the reported rate: rate > 0. (Loans from relatives /
+    # friends are all recorded at 0% in AIDIS 2019, so they drop out of this regression and
+    # are reported separately as interest-free.)
+    d = loans[(loans["rate_valid"] == 1) & (loans["interest_rate"] > 0)].copy()
     d = d.dropna(
         subset=["interest_rate", "amount_borrowed", "purpose", "tenure", "weight", "mpce_per_capita"]
     )

@@ -1,0 +1,11 @@
+hh_type,households_sampled,indebted_sampled,share_indebted,share_informal_dependent,est_informal_dependent_households
+rural: casual labour agri,8053,3428,0.2955,0.4754,3598887.23
+rural: casual labour non-agri,9734,4164,0.3011,0.4588,4233085.71
+rural: other,4744,1415,0.1903,0.4289,1017606.43
+rural: self-employed non-agri,7180,3438,0.3616,0.382,2521666.41
+urban: casual labour,8206,3548,0.2494,0.3698,1613666.33
+rural: self-employed agri,32245,17170,0.422,0.3361,9682783.1
+rural: regular wage,7494,3363,0.3358,0.3238,1865869.52
+urban: self-employed,15106,7452,0.2752,0.2549,1603774.71
+urban: other,5468,1532,0.1041,0.2518,331231.19
+urban: regular wage,18226,8284,0.2208,0.2302,1760253.62

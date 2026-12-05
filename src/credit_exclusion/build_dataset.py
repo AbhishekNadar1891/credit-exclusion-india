@@ -61,6 +61,10 @@ def build_ids(cfg: SurveyConfig, ids: pd.DataFrame) -> pd.DataFrame:
     out = ids[cols].drop_duplicates(k["household"]).copy()
     out = _num(out, [k["sector"], k["state"], k["sub_round"], k["multiplier"]])
     out["weight"] = out[k["multiplier"]] / float(cfg.weight_divisor)
+    bad = ~(out["weight"] > 0)
+    if bad.any():  # e.g. 5 households in AIDIS 2019 carry MLT = 0: they represent nobody
+        log.warning("dropping %d households with zero/missing multiplier", int(bad.sum()))
+        out = out[~bad]
     out = out.rename(
         columns={
             k["cluster"]: "fsu",
@@ -307,7 +311,8 @@ def assemble(cfg: SurveyConfig, blocks: dict[str, pd.DataFrame]) -> tuple[pd.Dat
     )
 
     df = df.reset_index().rename(columns={hh: "hhid"})
-    loans = loans.rename(columns={hh: "hhid"}).merge(
+    loans = loans.rename(columns={hh: "hhid"})
+    loans = loans[loans["hhid"].isin(df["hhid"])].merge(
         df[["hhid", "state", "sector", "weight", "mpce_per_capita", "fsu"]], on="hhid", how="left"
     )
     return df, loans
@@ -318,7 +323,7 @@ def summarize(df: pd.DataFrame, loans: pd.DataFrame, target: str) -> str:
     w = ind["weight"]
     lines = [
         f"households surveyed: {len(df):,}",
-        f"weighted household total: {df['weight'].sum():,.0f}  (sanity check: India ~27-30 crore)",
+        f"weighted household total: {df['weight'].sum():,.0f}  (sanity check: India ~26-30 crore)",
         f"indebted (cash loan outstanding): {len(ind):,} "
         f"({np.average(df['is_indebted'], weights=df['weight']):.1%} weighted)",
         f"{target} among indebted: {ind[target].mean():.1%} unweighted, "

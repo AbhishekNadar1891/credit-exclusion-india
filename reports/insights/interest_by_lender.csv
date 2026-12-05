@@ -1,0 +1,7 @@
+lender_group,loans_sampled,share_interest_free,mean_rate_interest_bearing,median_rate_interest_bearing
+bank,28813,0.012,9.844,9.7
+other formal,6028,0.099,11.573,11.0
+SHG/MFI/NBFC,8349,0.012,14.277,12.0
+other informal,4177,0.0,24.497,24.0
+moneylender,12555,0.0,30.403,24.0
+relatives/friends,12112,1.0,,

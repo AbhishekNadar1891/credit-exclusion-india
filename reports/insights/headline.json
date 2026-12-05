@@ -1,0 +1,9 @@
+{
+  "households_sampled": 116456,
+  "share_indebted": 0.30748587654385556,
+  "share_informal_dependent_among_indebted": 0.3530215322509097,
+  "est_informal_dependent_households": 28228824.249999996,
+  "moneylender_premium_pp": 18.333,
+  "premium_model_n_loans": 58944,
+  "premium_model_r2": 0.5355519108144243
+}
